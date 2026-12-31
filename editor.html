@@ -197,7 +197,7 @@ $('save').onclick=function(){
 $('pbtn').onclick=function(){var n=Math.min(len(),Math.max(1,+$('pd').value||1)),k=ym(cur),o={title:S.title,months:{}};o.months[k]=S.months[k];$('prev').style.display='block';show($('pcal'),o,k+'-'+String(n).padStart(2,'0'))};
 $('close').onclick=function(){$('prev').style.display='none';$('pcal').textContent=''};
 function page(data){
-  return '<!DOCTYPE html>\n<html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>♥</title><style>'+$('vcss').textContent+'</style></head><body><div id="cal"></div><script>'+$('vjs').textContent+'\nboot("'+pack(data||saved)+'");<\/script></body></html>';
+  return '<!DOCTYPE html>\n<html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" type="image/png" href="icon.png"><link rel="manifest" href="manifest.json"><meta name="apple-mobile-web-app-title" content="Malena ♥"><title>♥</title><style>'+$('vcss').textContent+'</style></head><body><div id="cal"></div><script>'+$('vjs').textContent+'\nboot("'+pack(data||saved)+'");<\/script></body></html>';
 }
 window.__page=page;
 $('exp').onclick=function(){
