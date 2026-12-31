@@ -156,10 +156,10 @@ function fill(){
     let th=el('img','thumb'),rm=el('button','','Αφαίρεση φωτογραφίας');
     function show(){th.style.display=rm.style.display=d.img?'':'none';if(d.img)th.src=d.img}
     let f=el('input');f.type='file';f.accept='image/*';
-    f.onchange=function(){var file=f.files[0];if(!file)return;var u=URL.createObjectURL(file),im=new Image();
+    f.onchange=function(){var file=f.files[0];if(!file)return;if(/^image\/(gif|svg\+xml)$/.test(file.type)){if(file.size>3e6){note('Το GIF είναι πάνω από 3 MB. Διάλεξε μικρότερο.');f.value='';return}var rd=new FileReader();rd.onload=function(){d.img=rd.result;show();touch()};rd.readAsDataURL(file);return}var u=URL.createObjectURL(file),im=new Image();
       im.onload=function(){var k=Math.min(1,600/Math.max(im.width,im.height)),c=el('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);d.img=c.toDataURL('image/jpeg',.65);URL.revokeObjectURL(u);show();touch()};
       im.onerror=function(){say('Η φωτογραφία δεν διαβάστηκε. Δοκίμασε JPG ή PNG.')};im.src=u};
-    field(det,'Φωτογραφία',f);det.appendChild(th);rm.onclick=function(){d.img='';f.value='';show();touch()};det.appendChild(rm);show();
+    field(det,'Φωτογραφία, GIF ή animation',f);det.appendChild(th);rm.onclick=function(){d.img='';f.value='';show();touch()};det.appendChild(rm);show();
     box.appendChild(det);
   }
 }
