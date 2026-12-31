@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ημερολόγιο μήνα</title>
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self' https://api.github.com">
+<style id="vcss">
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f6f4ef;color:#2c2a28}
+.cal{max-width:560px;margin:0 auto;padding:24px 14px}
+.nav{display:flex;justify-content:center;gap:12px;margin-bottom:12px}
+.nav button{padding:8px 16px;border-radius:99px;border:1px solid #bbb;background:#fff;color:#2c2a28}
+.cal h1{font-family:Georgia,serif;font-weight:400;text-align:center;margin:0 0 4px}
+.cal .sub{text-align:center;margin:0 0 18px;opacity:.7}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.door{aspect-ratio:1;border:1px solid rgba(0,0,0,.16);border-radius:12px;background:var(--c);color:var(--t);font:400 24px Georgia,serif;box-shadow:0 2px 6px rgba(0,0,0,.08);cursor:pointer}
+.door small{display:block;font:11px system-ui;min-height:14px}
+.door.lock{opacity:.45}
+.door.seen{border:2px solid #b08d57}
+.modal{position:fixed;inset:0;background:rgba(20,18,16,.55);display:flex;align-items:center;justify-content:center;padding:18px;z-index:9}
+.card{background:#fff;color:#2c2a28;border-radius:16px;padding:22px;width:100%;max-width:420px;max-height:88vh;overflow:auto;text-align:center}
+.card img{max-width:100%;border-radius:10px}
+.card p{white-space:pre-wrap;line-height:1.5}
+.card button,.card a.song{display:inline-block;margin:6px;padding:10px 18px;border-radius:99px;border:1px solid #bbb;background:#fff;color:#2c2a28;text-decoration:none;font-size:15px}
+</style>
+<style>
+.ed{max-width:560px;margin:0 auto;padding:18px 14px}
+.ed h1{font-size:22px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0}
+.ed .tabs button{margin:0;padding:10px 2px;border-radius:8px;font-size:14px}
+.ed .tabs button.on{background:#2c2a28;color:#fff}
+.nav{display:flex;justify-content:center;gap:12px;margin-bottom:12px}
+.ed #save{width:100%;margin-top:14px;background:#2e6b45;color:#fff;border-color:#2e6b45}
+.ed label{display:block;margin:10px 0 3px;font-size:14px}
+.ed input:not([type=checkbox]),.ed textarea,.ed select{width:100%;padding:9px;border:1px solid #c9c4ba;border-radius:8px;font:16px system-ui;background:#fff;color:#2c2a28}
+.ed input[type=color]{height:44px}
+.ed textarea{min-height:90px}
+.ed button{padding:11px 16px;margin:6px 6px 0 0;border-radius:99px;border:1px solid #999;background:#fff;color:#2c2a28;font-size:15px}
+.ed button.main{background:#2c2a28;color:#fff}
+.ed details{background:#fff;border:1px solid #ddd8cd;border-radius:10px;padding:10px;margin-top:8px}
+.ed .thumb{max-width:120px;display:block;margin:6px 0}
+#msg{font-size:14px;margin-top:10px;white-space:pre-wrap}
+#prev{position:fixed;inset:0;background:#f6f4ef;overflow:auto;z-index:5;display:none}
+</style>
+</head>
+<body>
+<div class="ed">
+<h1>Ημερολόγιο μήνα: επεξεργασία</h1>
+<label for="title">Τίτλος</label><input id="title">
+<details id="tbox"><summary>Σύνδεση με GitHub</summary>
+<label for="tok">Token (μένει μόνο σε αυτή τη συσκευή)</label><input id="tok" type="password" autocomplete="off">
+<button id="tsave">Σύνδεση</button><button id="tdel">Διαγραφή token</button></details>
+<div id="conn" style="font-size:14px;margin-top:8px"></div>
+<div class="tabs" id="tabs"></div>
+<h2 id="mh" style="font-size:18px"></h2>
+<label for="sub">Υπότιτλος μήνα</label><input id="sub">
+<label for="color">Χρώμα μήνα</label><input id="color" type="color">
+<label><input type="checkbox" id="only"> Κάθε πορτάκι ανοίγει μόνο τη μέρα του (οι περασμένες κλειδώνουν ξανά)</label>
+<h2 style="font-size:18px">Μέρες</h2>
+<div id="days"></div>
+<button id="save">Αποθήκευση και αποστολή</button>
+<div id="smsg" style="font-size:14px;margin-top:6px"></div>
+<h2 style="font-size:18px">Έλεγχος και εξαγωγή</h2>
+<label for="pd">Προεπισκόπηση σαν να είναι η μέρα</label><input id="pd" type="number" min="1" max="31" value="1">
+<button id="pbtn">Προεπισκόπηση</button>
+<button class="main" id="exp">Κατέβασμα αντιγράφου</button>
+<label for="imp">Φόρτωση αρχείου που είχες κατεβάσει</label><input type="file" id="imp" accept=".html,text/html">
+<div id="msg"></div>
+</div>
+<div id="prev"><div style="text-align:center;padding:10px"><button id="close">Πίσω στην επεξεργασία</button></div><div id="pcal"></div></div>
+
+<script id="vjs">
+function pack(o){var b=new TextEncoder().encode(JSON.stringify(o)),s='';for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]^(91+i%37));return btoa(s)}
+function unpack(p){var s=atob(p),b=new Uint8Array(s.length);for(var i=0;i<s.length;i++)b[i]=s.charCodeAt(i)^(91+i%37);return JSON.parse(new TextDecoder().decode(b))}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
+function athens(d){return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Athens',year:'numeric',month:'2-digit',day:'2-digit'}).format(d)}
+function draw(root,D,today){
+  root.textContent='';var w=el('div','cal');root.appendChild(w);
+  w.appendChild(el('h1','',D.title));w.appendChild(el('p','sub',D.sub));
+  var g=el('div','grid');w.appendChild(g);
+  var n=parseInt(D.color.slice(1),16),lum=.299*(n>>16)+.587*((n>>8)&255)+.114*(n&255);
+  g.style.setProperty('--c',D.color);g.style.setProperty('--t',lum>140?'#2c2a28':'#fff');
+  var p=D.ym.split('-').map(Number),len=new Date(p[0],p[1],0).getDate();
+  var key='seen-'+D.ym,seen={};try{seen=JSON.parse(localStorage.getItem(key))||{}}catch(e){}
+  for(let i=1;i<=len;i++){
+    let date=D.ym+'-'+String(i).padStart(2,'0'),open=D.only?date===today:date<=today;
+    let b=el('button','door'+(open?'':' lock')+(seen[i]?' seen':''),String(i));
+    b.appendChild(el('small','',open?(date===today?'σήμερα':''):'🔒'));
+    b.onclick=function(){
+      var m=el('div','modal'),c=el('div','card');m.appendChild(c);
+      if(!open){c.appendChild(el('p','',date>today?'Υπομονή! Αυτό ανοίγει στις '+i+'/'+p[1]+'.':'Αυτό το πορτάκι άνοιγε μόνο τη μέρα του.'))}
+      else{
+        var d=D.days[i-1]||{};
+        c.appendChild(el('h2','',i+'/'+p[1]));
+        if(d.img&&d.img.indexOf('data:image/')===0){var im=el('img');im.src=d.img;im.alt='Φωτογραφία της ημέρας';c.appendChild(im)}
+        c.appendChild(el('p','',d.text||'♥'));
+        if(/^https:\/\//.test(d.link||'')){var a=el('a','song','🎵 Άνοιξέ το');a.href=d.link;a.target='_blank';a.rel='noopener';c.appendChild(a);c.appendChild(el('br'))}
+        seen[i]=1;b.classList.add('seen');try{localStorage.setItem(key,JSON.stringify(seen))}catch(e){}
+      }
+      var x=el('button','','Κλείσιμο');x.onclick=function(){m.remove()};c.appendChild(x);
+      m.onclick=function(e){if(e.target===m)m.remove()};
+      root.appendChild(m);
+    };
+    g.appendChild(b);
+  }
+}
+function show(root,A,today,ym){
+  var keys=Object.keys(A.months).sort(),now=today.slice(0,7);
+  var avail=keys.filter(function(k){return k<=now});if(!avail.length)avail=[keys[0]];
+  if(avail.indexOf(ym)<0)ym=avail[avail.length-1];
+  var i=avail.indexOf(ym),m=A.months[ym];
+  draw(root,{title:A.title,sub:m.sub,color:m.color,only:m.only,days:m.days,ym:ym},today);
+  if(avail.length>1){
+    var nav=el('div','nav');
+    [[i-1,'‹ Προηγούμενος'],[i+1,'Επόμενος ›']].forEach(function(x){if(avail[x[0]]){var b=el('button','',x[1]);b.onclick=function(){show(root,A,today,avail[x[0]])};nav.appendChild(b)}});
+    root.firstChild.insertBefore(nav,root.firstChild.firstChild);
+  }
+}
+function boot(P){
+  var A=unpack(P),root=document.getElementById('cal');document.title=A.title;
+  if(!/^https?:/.test(location.protocol)){show(root,A,athens(new Date()));return}
+  fetch(location.pathname+'?t='+Date.now(),{method:'HEAD',cache:'no-store'}).then(function(r){
+    var h=r.headers.get('date');show(root,A,athens(h?new Date(h):new Date()));
+  }).catch(function(){root.textContent='Χρειάζεται σύνδεση στο ίντερνετ. Δοκίμασε ξανά.'});
+}
+</script>
+
+<script>
+(function(){
+var M=['Ιανουάριος','Φεβρουάριος','Μάρτιος','Απρίλιος','Μάιος','Ιούνιος','Ιούλιος','Αύγουστος','Σεπτέμβριος','Οκτώβριος','Νοέμβριος','Δεκέμβριος'];
+var C=['#ffffff','#c0262c','#2f7d4a','#f2a7bd','#f6d443','#2bb8b0','#2456a6','#ee8130','#d9c7a7','#6f4a32','#6e1f33','#c9a227'];
+function ym(i){return '2027-'+String(i+1).padStart(2,'0')}
+function blank(i){return{sub:M[i],color:C[i],only:false,days:Array.from({length:31},function(){return{text:'',img:'',link:''}})}}
+var $=function(i){return document.getElementById(i)},S={title:'Για τη Γεωργία',months:{}},D,cur=0,dirty={};
+M.forEach(function(_,i){S.months[ym(i)]=blank(i)});
+function say(t){$('msg').textContent=t}
+function note(t){$('smsg').textContent=t}
+var dbp=new Promise(function(res){try{var q=indexedDB.open('cal',1);q.onupgradeneeded=function(){q.result.createObjectStore('s')};q.onsuccess=function(){res(q.result)};q.onerror=function(){res(null)}}catch(e){res(null)}});
+function put(k,v){return dbp.then(function(db){if(!db){localStorage.setItem('cal2-'+k,JSON.stringify(v));return}return new Promise(function(ok,no){var t=db.transaction('s','readwrite');t.objectStore('s').put(v,k);t.oncomplete=ok;t.onerror=t.onabort=no})})}
+function get(k){return dbp.then(function(db){if(!db){try{return JSON.parse(localStorage.getItem('cal2-'+k))}catch(e){return null}}return new Promise(function(ok){var q=db.transaction('s').objectStore('s').get(k);q.onsuccess=function(){ok(q.result)};q.onerror=function(){ok(null)}})})}
+function len(){return new Date(2027,cur+1,0).getDate()}
+function tabs(){var box=$('tabs');box.textContent='';M.forEach(function(m,i){var b=el('button',i===cur?'on':'',m.slice(0,3)+(dirty[i]?' •':''));b.onclick=function(){cur=i;note('');fill()};box.appendChild(b)})}
+function touch(){dirty[cur]=true;note('Υπάρχουν αλλαγές που δεν έχουν αποθηκευτεί.');tabs()}
+function field(box,label,node){box.appendChild(el('label','',label));node.setAttribute('aria-label',label);box.appendChild(node)}
+function fill(){
+  D=S.months[ym(cur)];tabs();$('mh').textContent=M[cur]+' 2027';$('save').textContent='Αποθήκευση: '+M[cur];$('pd').value=1;
+  $('title').value=S.title;$('sub').value=D.sub;$('color').value=D.color;$('only').checked=D.only;
+  var box=$('days');box.textContent='';
+  for(let i=0;i<len();i++){
+    if(!D.days[i])D.days[i]={text:'',img:'',link:''};
+    let d=D.days[i],det=el('details');det.appendChild(el('summary','',(i+1)+' – '+new Date(ym(cur)+'-'+String(i+1).padStart(2,'0')+'T12:00').toLocaleDateString('el-GR',{weekday:'long'})));
+    let tx=el('textarea');tx.value=d.text;tx.oninput=function(){d.text=tx.value;touch()};field(det,'Μήνυμα',tx);
+    let ln=el('input');ln.type='url';ln.placeholder='https://…';ln.value=d.link;ln.oninput=function(){d.link=ln.value.trim();touch()};field(det,'Σύνδεσμος (τραγούδι, βίντεο)',ln);
+    let th=el('img','thumb'),rm=el('button','','Αφαίρεση φωτογραφίας');
+    function show(){th.style.display=rm.style.display=d.img?'':'none';if(d.img)th.src=d.img}
+    let f=el('input');f.type='file';f.accept='image/*';
+    f.onchange=function(){var file=f.files[0];if(!file)return;var u=URL.createObjectURL(file),im=new Image();
+      im.onload=function(){var k=Math.min(1,600/Math.max(im.width,im.height)),c=el('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);d.img=c.toDataURL('image/jpeg',.65);URL.revokeObjectURL(u);show();touch()};
+      im.onerror=function(){say('Η φωτογραφία δεν διαβάστηκε. Δοκίμασε JPG ή PNG.')};im.src=u};
+    field(det,'Φωτογραφία',f);det.appendChild(th);rm.onclick=function(){d.img='';f.value='';show();touch()};det.appendChild(rm);show();
+    box.appendChild(det);
+  }
+}
+$('title').oninput=function(){S.title=$('title').value;touch()};
+['sub','color'].forEach(function(k){$(k).oninput=function(){D[k]=$(k).value;touch()}});
+$('only').onchange=function(){D.only=$('only').checked;touch()};
+var saved=JSON.parse(JSON.stringify(S));
+var API='https://api.github.com/repos/aggelinho/Malenas-Advent-Calendar/contents/index.html',TK='malena-token',busy=false;
+function token(){try{return localStorage.getItem(TK)||''}catch(e){return ''}}
+function gh(accept,opt){opt=opt||{};opt.cache='no-store';opt.headers={Authorization:'Bearer '+token(),Accept:accept};return fetch(API,opt)}
+function why(s){return s===401?'Το token δεν είναι σωστό ή έληξε.':s===403?'Το token δεν έχει δικαίωμα «Contents: Read and write».':s===404?'Δεν βρέθηκε το repository ή το token δεν έχει πρόσβαση σε αυτό.':s===409?'Το αρχείο άλλαξε στο μεταξύ. Πάτα ξανά.':'Σφάλμα GitHub ('+s+').'}
+function decode(t){var m=t.match(/boot\("([A-Za-z0-9+\/=]+)"\)/);if(!m)throw new Error('Το index.html στο GitHub δεν είναι αρχείο ημερολογίου.');return unpack(m[1])}
+function remote(){
+  return gh('application/vnd.github.object+json').then(function(r){if(r.status===404)return null;if(!r.ok)throw new Error(why(r.status));return r.json().then(function(j){
+    return gh('application/vnd.github.raw+json').then(function(x){if(!x.ok)throw new Error(why(x.status));return x.text()}).then(function(t){return{sha:j.sha,data:decode(t)}})})})}
+function b64(s){var b=new TextEncoder().encode(s),o='';for(var i=0;i<b.length;i+=32768)o+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return btoa(o)}
+function copy(o){return JSON.parse(JSON.stringify(o))}
+$('save').onclick=function(){
+  if(busy)return;var i=cur,k=ym(i),m=copy(S.months[k]),t=S.title;
+  var left=[];m.days.slice(0,len()).forEach(function(d,n){if(/\[.*\]/.test(d.text))left.push(n+1)});
+  busy=true;note('Στέλνεται…');
+  put(k,m).then(function(){return put('title',t)}).then(function(){
+    if(!token())throw new Error('Αποθηκεύτηκε στη συσκευή, αλλά δεν στάλθηκε. Βάλε πρώτα το token.');
+    return remote()}).then(function(r){
+    var data=r?r.data:copy(saved);data.title=t;data.months[k]=m;
+    var html=page(data);
+    if(new Blob([html]).size>25e6)throw new Error('Το αρχείο ξεπερνά τα 25 MB. Αφαίρεσε φωτογραφίες.');
+    var body={message:'Update calendar',content:b64(html)};if(r)body.sha=r.sha;
+    return gh('application/vnd.github+json',{method:'PUT',body:JSON.stringify(body)}).then(function(x){if(!x.ok)throw new Error(why(x.status));saved=data})
+  }).then(function(){return put(k,null).then(function(){
+    if(JSON.stringify(S.months[k])===JSON.stringify(m))delete dirty[i];tabs();
+    note('✓ Στάλθηκε ο '+M[i]+'. Θα φανεί σε εκείνη σε λίγα λεπτά.'+(left.length?' Προσοχή, έμειναν [αγκύλες] στις μέρες: '+left.join(', '):''))})
+  }).catch(function(e){note(e.message||'Η αποστολή απέτυχε.')}).then(function(){busy=false});
+};
+$('pbtn').onclick=function(){var n=Math.min(len(),Math.max(1,+$('pd').value||1)),k=ym(cur),o={title:S.title,months:{}};o.months[k]=S.months[k];$('prev').style.display='block';show($('pcal'),o,k+'-'+String(n).padStart(2,'0'))};
+$('close').onclick=function(){$('prev').style.display='none';$('pcal').textContent=''};
+function page(data){
+  return '<!DOCTYPE html>\n<html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>♥</title><style>'+$('vcss').textContent+'</style></head><body><div id="cal"></div><script>'+$('vjs').textContent+'\nboot("'+pack(data||saved)+'");<\/script></body></html>';
+}
+window.__page=page;
+$('exp').onclick=function(){
+  var html=page(S),mb=new Blob([html]).size/1e6,left=[];
+  saved.months[ym(cur)].days.slice(0,len()).forEach(function(d,i){if(/\[.*\]/.test(d.text))left.push(i+1)});
+  var w=(left.length?'\nΚενά σε [αγκύλες] ('+M[cur]+'): '+left.join(', '):'')+(mb>20?'\nΠροσοχή: '+mb.toFixed(0)+' MB. Πάνω από 25 MB το GitHub δεν το δέχεται από τον browser. Αφαίρεσε φωτογραφίες.':'');
+  say('Ετοιμάζεται…');
+  Promise.resolve().then(function(){
+    var a=el('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='index.html';document.body.appendChild(a);a.click();a.remove();
+  }).then(function(){say('Το αρχείο ετοιμάστηκε.'+w)}).catch(function(){say('Το κατέβασμα δεν ολοκληρώθηκε. Πάτησε ξανά.')});
+};
+$('imp').onchange=function(){var f=$('imp').files[0];if(!f)return;f.text().then(function(t){
+  var m=t.match(/boot\("([A-Za-z0-9+\/=]+)"\)/);if(!m)throw 0;var o=unpack(m[1]);
+  if(!o.months){var x={};x[o.ym]={sub:o.sub,color:o.color,only:o.only,days:o.days};o={title:o.title,months:x}}
+  S.title=o.title;Object.keys(o.months).forEach(function(k){var i=+k.slice(5)-1;S.months[k]=o.months[k];dirty[i]=true});
+  fill();say('Φορτώθηκε. Πάτα «Αποθήκευση και αποστολή» στους μήνες με κουκκίδα.')}).catch(function(){say('Αυτό δεν είναι αρχείο ημερολογίου.')})};
+function load(){
+  dirty={};M.forEach(function(_,i){S.months[ym(i)]=blank(i)});S.title='Για τη Γεωργία';
+  $('tabs').textContent='Φόρτωση…';$('save').disabled=true;
+  var got=token()?remote().then(function(r){if(r){S.title=r.data.title;Object.assign(S.months,r.data.months);$('conn').textContent='✓ Συνδέθηκε. Φορτώθηκε το ημερολόγιο από το GitHub.'}else $('conn').textContent='Δεν βρέθηκε index.html στο repository.'}).catch(function(e){$('conn').textContent=e.message})
+    :Promise.resolve().then(function(){$('conn').textContent='Δεν έχεις συνδεθεί ακόμη.';$('tbox').open=true});
+  got.then(function(){saved=copy(S);return Promise.all(M.map(function(_,i){return get(ym(i))}))}).then(function(r){
+    r.forEach(function(m,i){if(m){S.months[ym(i)]=m;dirty[i]=true}});$('save').disabled=false;fill()});
+}
+$('tsave').onclick=function(){var v=$('tok').value.trim();if(!v)return;try{localStorage.setItem(TK,v)}catch(e){$('conn').textContent='Ο browser δεν επιτρέπει αποθήκευση. Βγες από την ανώνυμη περιήγηση.';return}$('tok').value='';$('tbox').open=false;load()};
+$('tdel').onclick=function(){try{localStorage.removeItem(TK)}catch(e){}$('conn').textContent='Το token διαγράφηκε από αυτή τη συσκευή.'};
+var t0=new Date().getFullYear()===2027?new Date().getMonth():0;cur=t0;load();
+})();
+</script>
+</body>
+</html>
